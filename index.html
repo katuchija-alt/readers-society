@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Readers Society — Ruleta de Lectura</title>
+  <meta name="theme-color" content="#1f1734">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700&family=VT323&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-void: #0e0a17;
+      --border-bronze: #b8964e;
+      --text-parchment: #f2e9d8;
+      --text-muted: #b3a7c7;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      background-color: var(--bg-void);
+      background-image:
+        radial-gradient(circle at 20% 18%, rgba(122, 74, 184, 0.2) 0%, transparent 45%),
+        radial-gradient(circle at 82% 82%, rgba(145, 45, 82, 0.16) 0%, transparent 45%),
+        linear-gradient(rgba(242, 233, 216, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(242, 233, 216, 0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+      color: var(--text-parchment);
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .font-society { font-family: 'Cinzel', serif; }
+    .font-note { font-family: 'VT323', monospace; }
+
+    .society-frame {
+      background: linear-gradient(180deg, rgba(31, 23, 52, 0.96) 0%, rgba(17, 12, 30, 0.98) 100%);
+      border: 1.5px solid var(--border-bronze);
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.55), 0 10px 28px rgba(0, 0, 0, 0.55);
+      border-radius: 10px;
+      position: relative;
+    }
+    .society-frame::before, .society-frame::after {
+      content: '✦';
+      position: absolute;
+      color: rgba(233, 212, 160, 0.75);
+      font-size: 11px;
+      line-height: 1;
+      pointer-events: none;
+    }
+    .society-frame::before { top: 6px; left: 8px; }
+    .society-frame::after { top: 6px; right: 8px; }
+
+    .society-card {
+      background: linear-gradient(135deg, #261c40 0%, #181229 100%);
+      border: 1px solid #47366e;
+      border-radius: 8px;
+      transition: border-color 0.2s ease;
+    }
+    .society-card:hover { border-color: var(--border-bronze); }
+
+    .society-btn {
+      font-family: 'Cinzel', serif;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      border: 1.5px solid var(--border-bronze);
+      border-radius: 8px;
+      transition: transform 0.12s ease, filter 0.18s ease, box-shadow 0.18s ease;
+      cursor: pointer;
+    }
+    .society-btn:active:not(:disabled) { transform: translateY(2px); }
+    .society-btn:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.5); }
+
+    .btn-candle { background: linear-gradient(180deg, #cfb06d 0%, #997738 100%); color: #161124; border-color: #ebdcb6; }
+    .btn-candle:hover:not(:disabled) { filter: brightness(1.08); box-shadow: 0 0 14px rgba(207, 176, 109, 0.3); }
+    .btn-plum { background: linear-gradient(180deg, #6d4c96 0%, #442d66 100%); color: #f6f0fc; border-color: #b296d6; }
+    .btn-wine { background: linear-gradient(180deg, #913552 0%, #5e1f33 100%); color: #fcf0f4; border-color: #d488a0; }
+
+    .society-tab { border: 1px solid #3f3063; background: #151024; color: var(--text-muted); transition: all 0.2s ease; cursor: pointer; }
+    .society-tab.active { background: linear-gradient(180deg, #352557 0%, #201638 100%); color: #f0e1bc; border-color: var(--border-bronze); }
+
+    .mode-pill { background: #151024; border: 1px solid #47366e; color: var(--text-muted); transition: all 0.2s ease; cursor: pointer; }
+    .mode-pill.active { background: linear-gradient(180deg, #3b2861 0%, #22163b 100%); border-color: var(--border-bronze); color: #f0e1bc; }
+
+    .wheel-pointer { filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.8)); transition: transform 0.08s ease-out; }
+    .wheel-pointer.tick { transform: translateX(-50%) rotate(-12deg); }
+    .modal-backdrop { background: rgba(8, 6, 13, 0.82); backdrop-filter: blur(4px); }
+
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(1); opacity: 1; }
+      100% { transform: translateY(-95px) scale(0.5); opacity: 0; }
+    }
+    .sparkle-particle { position: fixed; pointer-events: none; animation: floatUp 1.25s ease-out forwards; z-index: 9999; font-size: 20px; }
+    @keyframes fadeIn { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+    .animate-fade-in { animation: fadeIn 0.2s ease-out; }
+  </style>
+</head>
+<body class="p-3 sm:p-5 md:p-6">
+  <div class="max-w-5xl mx-auto space-y-4">
+
+    <header class="society-frame p-3.5 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div class="flex items-center gap-3 text-center sm:text-left">
+        <div class="w-12 h-12 rounded-lg bg-gradient-to-br from-[#352557] to-[#171128] border border-[#b8964e] flex items-center justify-center text-2xl shrink-0">🕯️</div>
+        <div>
+          <h1 class="font-society font-black text-lg sm:text-2xl tracking-wider text-[#f0e1bc]">READERS SOCIETY</h1>
+          <p class="font-note text-lg sm:text-xl text-purple-200/85 leading-none tracking-wide">📜 Círculo de Lectura · PWA</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 flex-wrap justify-center">
+        <div class="px-3 py-1.5 rounded bg-black/45 border border-[#b8964e]/50 flex items-center gap-2">
+          <span class="text-xs font-society text-[#e2cfa0]">VIVOS</span>
+          <span id="header-active-text" class="font-note text-xl text-amber-100 font-bold">6 / 6</span>
+        </div>
+        <div id="header-round-box" class="px-3 py-1.5 rounded bg-black/45 border border-purple-500/50 flex items-center gap-2">
+          <span class="text-xs font-society text-purple-300">RONDA</span>
+          <span id="header-round-val" class="font-note text-xl text-purple-100 font-bold">1</span>
+        </div>
+        <button id="btn-install" class="hidden px-3 py-2 rounded-md border border-[#e2cfa0] bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 text-xs font-society cursor-pointer">
+          📲 Instalar
+        </button>
+        <button id="btn-mute" title="Activar/Silenciar sonidos"
+          class="px-3 py-2 rounded-md border border-[#b8964e]/60 bg-purple-950/60 hover:bg-purple-900 text-amber-100 text-sm font-society flex items-center gap-1.5 transition cursor-pointer">
+          <span id="mute-icon">🔊</span>
+          <span class="hidden sm:inline" id="mute-label">AUDIO ON</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Selector múltiple de ruletas guardadas -->
+    <section class="society-frame p-3 sm:p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2 flex-1 min-w-0">
+        <span class="font-society text-xs text-[#f0e1bc] shrink-0">🎡 RULETA:</span>
+        <select id="wheel-selector" class="flex-1 min-w-0 px-3 py-2 rounded-md bg-black/55 border border-[#b8964e]/70 text-amber-100 font-society text-xs sm:text-sm focus:outline-none">
+        </select>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btn-new-wheel" class="society-btn btn-candle px-3 py-2 text-xs">+ Nueva</button>
+        <button id="btn-rename-wheel" class="society-btn btn-plum px-3 py-2 text-xs">✏️ Renombrar</button>
+        <button id="btn-duplicate-wheel" class="society-btn btn-plum px-3 py-2 text-xs">📑 Duplicar</button>
+        <button id="btn-delete-wheel" class="society-btn btn-wine px-3 py-2 text-xs">✖ Borrar</button>
+      </div>
+    </section>
+
+    <nav class="flex flex-wrap sm:flex-nowrap gap-2" role="tablist">
+      <button data-tab="ruleta" class="society-tab active flex-[1_1_100%] sm:flex-[2.2_1_0%] rounded-md px-4 py-3.5 font-society font-bold text-sm sm:text-base flex items-center justify-center gap-2">
+        <span>🕯️</span> <span>RULETA</span>
+      </button>
+      <button data-tab="inventario" class="society-tab flex-1 rounded-md px-3 py-3 font-society font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5">
+        <span>📚</span> <span>CATÁLOGO</span>
+        <span id="badge-active" class="px-1.5 py-0.5 text-xs font-note rounded bg-amber-500/15 text-amber-200 border border-amber-500/35">6</span>
+      </button>
+      <button data-tab="archivo" class="society-tab flex-1 rounded-md px-3 py-3 font-society font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5">
+        <span>🗂️</span> <span>ARCHIVO</span>
+        <span id="badge-dead" class="px-1.5 py-0.5 text-xs font-note rounded bg-rose-500/15 text-rose-200 border border-rose-500/35">0</span>
+      </button>
+      <button data-tab="historial" class="society-tab flex-1 rounded-md px-3 py-3 font-society font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5">
+        <span>📜</span> <span>BITÁCORA</span>
+      </button>
+      <button data-tab="papelera" title="Papelera" class="society-tab shrink-0 rounded-md px-3 py-3 font-society font-bold text-xs flex items-center justify-center gap-1">
+        <span>🗑️</span>
+        <span id="badge-trash" class="px-1 py-0.5 text-[11px] font-note rounded bg-purple-500/15 text-purple-200 border border-purple-500/35">0</span>
+      </button>
+    </nav>
+
+    <main>
+      <section id="tab-ruleta" class="tab-panel space-y-4">
+        <div class="society-frame p-3.5 sm:p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h2 class="font-society text-xs sm:text-sm font-bold text-[#f0e1bc] tracking-wider">🕯️ DINÁMICA DE SELECCIÓN</h2>
+            <span id="mode-description" class="font-note text-base sm:text-lg text-purple-200/85 leading-tight">Cada giro descarta un título hasta que quede una sola lectura.</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button data-mode="last_standing" class="mode-pill active rounded-md p-3 text-left flex items-center gap-3">
+              <span class="text-xl shrink-0">💀</span>
+              <div class="min-w-0">
+                <p class="font-society font-bold text-xs sm:text-sm">Último en pie</p>
+                <p class="font-note text-sm opacity-80">Descarta uno a uno hasta elegir</p>
+              </div>
+            </button>
+            <button data-mode="first_shot" class="mode-pill rounded-md p-3 text-left flex items-center gap-3">
+              <span class="text-xl shrink-0">✨</span>
+              <div class="min-w-0">
+                <p class="font-society font-bold text-xs sm:text-sm">Al primer tiro</p>
+                <p class="font-note text-sm opacity-80">Elige un título de la ronda</p>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <div class="society-frame p-4 sm:p-6 space-y-5">
+          <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pb-3 border-b border-[#b8964e]/30">
+            <div class="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
+              <span id="arena-mode-badge" class="px-2.5 py-1 rounded bg-purple-950/80 border border-[#b8964e]/50 font-society text-[10px] text-[#f0e1bc] tracking-wider">💀 ÚLTIMO EN PIE</span>
+              <span id="arena-status-text" class="font-note text-lg text-purple-200/90">Quedan 6 libros vivos</span>
+            </div>
+            <div id="progress-wrap" class="w-full sm:w-52">
+              <div class="flex justify-between text-xs font-note text-amber-200/85 mb-0.5">
+                <span>CANDIDATOS VIVOS</span>
+                <span id="progress-label">6 / 6</span>
+              </div>
+              <div class="w-full h-2.5 bg-black/65 rounded-full border border-[#b8964e]/50 overflow-hidden p-0.5">
+                <div id="progress-fill" class="h-full bg-gradient-to-r from-[#913552] via-[#cfb06d] to-[#8a68bd] rounded-full transition-all duration-500" style="width: 100%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="winner-banner" class="hidden w-full max-w-xl mx-auto p-4 rounded-lg bg-gradient-to-r from-[#2d1e47] via-[#1f1633] to-[#2d1e47] border border-[#e2cfa0] text-center">
+            <p class="font-society text-xs text-[#f0e1bc] tracking-widest mb-1">📜 PRÓXIMA LECTURA ELEGIDA</p>
+            <p id="winner-banner-title" class="font-society text-xl sm:text-2xl font-black text-amber-100"></p>
+            <div class="mt-3 flex items-center justify-center gap-2 flex-wrap">
+              <button id="btn-copy-winner" class="society-btn btn-candle px-3.5 py-1.5 text-xs">📋 Copiar Título</button>
+              <button id="btn-banner-reset" class="society-btn btn-plum px-3.5 py-1.5 text-xs">↻ Nueva Ronda</button>
+            </div>
+          </div>
+
+          <div id="wheel-section" class="flex flex-col items-center justify-center relative pt-2">
+            <div id="wheel-pointer" class="wheel-pointer absolute top-0 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+              <svg width="40" height="46" viewBox="0 0 42 48" fill="none">
+                <path d="M21 45L5 10C3.8 7.5 5.6 4 8.5 4H33.5C36.4 4 38.2 7.5 37 10L21 45Z" fill="url(#ptrGrad)" stroke="#f5ebd2" stroke-width="2"/>
+                <circle cx="21" cy="14" r="4" fill="#5e1f33" stroke="#f0e1bc" stroke-width="1.5"/>
+                <defs>
+                  <linearGradient id="ptrGrad" x1="21" y1="4" x2="21" y2="46" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#f0e1bc"/>
+                    <stop offset="1" stop-color="#997738"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+
+            <div class="relative w-full max-w-[360px] sm:max-w-[420px] aspect-square flex items-center justify-center">
+              <canvas id="roulette-canvas" class="w-full h-full drop-shadow-[0_12px_24px_rgba(0,0,0,0.75)]"></canvas>
+              <button id="btn-spin-center" aria-label="Girar Ruleta"
+                class="absolute w-16 h-16 sm:w-20 sm:h-20 rounded-full btn-candle flex items-center justify-center font-society font-bold text-[10px] sm:text-xs tracking-wider text-center z-10 border-2 border-[#f5ebd2]">GIRAR</button>
+            </div>
+
+            <div class="mt-5 flex flex-col sm:flex-row items-center gap-3 w-full justify-center">
+              <button id="btn-spin" class="society-btn btn-candle px-8 py-3.5 text-base sm:text-lg w-full sm:w-auto flex items-center justify-center gap-2">
+                <span id="btn-spin-icon">💀</span> <span id="btn-spin-text">GIRAR Y DESCARTAR</span>
+              </button>
+            </div>
+
+            <div id="empty-wheel-notice" class="hidden mt-4 p-4 society-card text-center max-w-md border-[#b8964e]/60">
+              <p class="font-society text-[#f0e1bc] font-bold mb-1">El círculo está vacío</p>
+              <p class="text-sm text-purple-200/80 mb-3">No quedan libros vivos en esta ruleta. Añade títulos en el Catálogo o recupera alguno del Archivo.</p>
+              <button onclick="switchTab('archivo')" class="society-btn btn-plum px-4 py-2 text-xs">Ir al Archivo</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-inventario" class="tab-panel hidden space-y-4">
+        <div class="society-frame p-4 sm:p-6 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#b8964e]/30 pb-3">
+            <div>
+              <h2 class="font-society text-xl font-bold text-[#f0e1bc]">📚 Catálogo de Lecturas</h2>
+              <p class="text-xs sm:text-sm text-purple-200/80">Agrega, edita, archiva o envía libros a la papelera.</p>
+            </div>
+            <button id="btn-restore-defaults" class="society-btn btn-plum px-3.5 py-2 text-xs self-start sm:self-auto shrink-0">📜 Restaurar libros</button>
+          </div>
+          <form id="form-add-book" class="flex flex-col sm:flex-row gap-2">
+            <input type="text" id="input-new-book" placeholder="Escribe el título del libro..." required maxlength="80"
+              class="flex-1 px-4 py-2.5 rounded-md bg-black/45 border border-purple-700/70 focus:border-[#cfb06d] focus:outline-none text-amber-50 placeholder-purple-300/40 font-medium">
+            <button type="submit" class="society-btn btn-candle px-5 py-2.5 text-sm flex items-center justify-center gap-2 shrink-0"><span>➕</span> <span>Agregar</span></button>
+          </form>
+          <div id="inventory-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+      </section>
+
+      <section id="tab-archivo" class="tab-panel hidden space-y-4">
+        <div class="society-frame p-4 sm:p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#b8964e]/30 pb-3">
+            <div>
+              <h2 class="font-society text-xl font-bold text-rose-200">🗂️ Archivo de Descartados</h2>
+              <p class="text-xs sm:text-sm text-purple-200/80">Títulos apartados o ya elegidos en esta ronda.</p>
+            </div>
+            <button id="btn-resurrect-all" class="society-btn btn-plum px-4 py-2 text-xs self-start sm:self-auto">✨ Recuperar Todos</button>
+          </div>
+          <div id="archive-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+      </section>
+
+      <section id="tab-historial" class="tab-panel hidden space-y-4">
+        <div class="society-frame p-4 sm:p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#b8964e]/30 pb-3">
+            <div>
+              <h2 class="font-society text-xl font-bold text-[#f0e1bc]">📜 Bitácora</h2>
+              <p class="text-xs sm:text-sm text-purple-200/80">Registro de descartes, cambios y lecturas elegidas.</p>
+            </div>
+            <button id="btn-reset-round" class="society-btn btn-wine px-4 py-2 text-xs">↻ Reiniciar Ronda</button>
+          </div>
+          <div id="history-list" class="space-y-2 max-h-[420px] overflow-y-auto pr-1"></div>
+        </div>
+      </section>
+
+      <section id="tab-papelera" class="tab-panel hidden space-y-4">
+        <div class="society-frame p-4 sm:p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#b8964e]/30 pb-3">
+            <div>
+              <h2 class="font-society text-xl font-bold text-purple-200">🗑️ Papelera</h2>
+              <p class="text-xs sm:text-sm text-purple-200/80">Aquí van los títulos que borres por si te arrepientes.</p>
+            </div>
+            <button id="btn-empty-trash" class="society-btn btn-wine px-4 py-2 text-xs self-start sm:self-auto">Vaciar Papelera</button>
+          </div>
+          <div id="trash-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="text-center text-sm font-note text-purple-300/65 py-2 tracking-wider">Readers Society · Perdidos en las Nubes</footer>
+  </div>
+
+  <!-- Modal Resultado -->
+  <div id="result-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div id="result-modal-box" class="society-frame w-full max-w-md p-6 text-center space-y-5 animate-fade-in">
+      <button id="btn-close-result" aria-label="Cerrar" title="Cerrar"
+        class="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/50 hover:bg-purple-900 border border-[#b8964e]/60 text-amber-100 text-sm flex items-center justify-center cursor-pointer">✕</button>
+      <div id="result-modal-badge" class="inline-block px-3 py-1 rounded bg-purple-950/90 border border-[#b8964e]/60 font-society text-[10px] text-[#f0e1bc] tracking-widest">RESULTADO</div>
+      <div class="py-4 px-4 rounded-lg bg-black/45 border border-[#b8964e]/60">
+        <p id="result-modal-subtitle" class="text-sm font-note text-purple-200 uppercase tracking-widest mb-1"></p>
+        <h3 id="result-modal-title" class="font-society text-2xl sm:text-3xl font-black text-amber-100 leading-tight"></h3>
+        <p id="result-modal-note" class="text-xs text-purple-200/85 mt-2"></p>
+      </div>
+      <div id="result-modal-actions" class="flex flex-col sm:flex-row justify-center gap-3 pt-1"></div>
+    </div>
+  </div>
+
+  <!-- Modal Editar / Renombrar / Nueva Ruleta -->
+  <div id="text-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="society-frame w-full max-w-md p-6 space-y-4 animate-fade-in">
+      <h3 id="text-modal-title" class="font-society text-lg font-bold text-[#f0e1bc]">✏️ Editar</h3>
+      <input type="text" id="text-modal-input" maxlength="80" class="w-full px-4 py-2.5 rounded-md bg-black/55 border border-[#b8964e]/70 text-amber-50 focus:outline-none">
+      <div class="flex justify-end gap-2">
+        <button id="btn-text-cancel" class="society-btn btn-plum px-4 py-2 text-xs">Cancelar</button>
+        <button id="btn-text-save" class="society-btn btn-candle px-4 py-2 text-xs">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Confirmación -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="society-frame w-full max-w-sm p-6 text-center space-y-4 animate-fade-in">
+      <h3 id="confirm-title" class="font-society text-lg font-bold text-[#f0e1bc]">Confirmar</h3>
+      <p id="confirm-message" class="text-sm text-purple-200"></p>
+      <div class="flex justify-center gap-3 pt-2">
+        <button id="btn-confirm-cancel" class="society-btn btn-plum px-4 py-2 text-xs">Cancelar</button>
+        <button id="btn-confirm-ok" class="society-btn btn-wine px-4 py-2 text-xs">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[100] hidden px-4 py-2.5 rounded-lg bg-purple-950/95 border border-[#e2cfa0] text-amber-100 font-note text-lg shadow-2xl text-center max-w-[90vw]"></div>
+
+  <script>
+    const STORAGE_KEY = 'readers_society_pwa_v1';
+    const DEFAULT_BOOKS = [
+      "El juego de la mentira",
+      "La lista de invitados",
+      "Alguien está mintiendo",
+      "El juego de los asesinos",
+      "Ese no es mi nombre",
+      "Aún no estoy muerta"
+    ];
+    const MODE_INFO = {
+      last_standing: { name: "💀 ÚLTIMO EN PIE", desc: "Cada giro descarta un título hasta que quede una sola lectura." },
+      first_shot: { name: "✨ AL PRIMER TIRO", desc: "Elige un título de la ronda." }
+    };
+    const WHEEL_PALETTE = [
+      { bg: '#6e2845', text: '#f7efe0' },
+      { bg: '#3a266b', text: '#f5effc' },
+      { bg: '#285957', text: '#ebf8f6' },
+      { bg: '#735227', text: '#faf2e1' },
+      { bg: '#572869', text: '#f8eefb' },
+      { bg: '#2b426b', text: '#edf3fc' }
+    ];
+
+    function makeBooks(titles) {
+      return titles.map((title, i) => ({
+        id: 'book_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 5),
+        title,
+        status: 'active'
+      }));
+    }
+
+    function makeWheelObj(name, titles = DEFAULT_BOOKS) {
+      return {
+        name,
+        round: 1,
+        winnerId: null,
+        books: makeBooks(titles),
+        history: [{ id: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), timestamp: nowTime(), type: 'info', message: `Ruleta "${name}" creada.` }]
+      };
+    }
+
+    let state = {
+      activeWheelId: 'main',
+      muted: false,
+      mode: 'last_standing',
+      wheels: {}
+    };
+
+    let currentRotation = 0, isSpinning = false, textModalCallback = null, confirmCallback = null, audioCtx = null, deferredInstallPrompt = null;
+
+    function getCurrentWheel() {
+      const ids = Object.keys(state.wheels);
+      if (!state.wheels[state.activeWheelId] && ids.length > 0) state.activeWheelId = ids[0];
+      return state.wheels[state.activeWheelId];
+    }
+
+    function ensureAudio() {
+      if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    function playTone(freq, type, duration, vol = 0.06, delay = 0) {
+      if (state.muted) return;
+      try {
+        ensureAudio(); if (!audioCtx) return;
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + delay); osc.stop(audioCtx.currentTime + delay + duration);
+      } catch (e) {}
+    }
+    function sfxTick() { playTone(480 + Math.random() * 60, 'triangle', 0.025, 0.035); }
+    function sfxDiscard() { playTone(210, 'sawtooth', 0.12, 0.055, 0); playTone(140, 'sawtooth', 0.2, 0.05, 0.08); }
+    function sfxVictory() {
+      playTone(523.25, 'triangle', 0.12, 0.06, 0); playTone(659.25, 'triangle', 0.12, 0.06, 0.1);
+      playTone(783.99, 'triangle', 0.14, 0.06, 0.2); playTone(1046.5, 'sine', 0.32, 0.08, 0.32);
+    }
+    function sfxRecover() { playTone(392, 'triangle', 0.1, 0.05, 0); playTone(587.33, 'triangle', 0.18, 0.05, 0.09); }
+
+    function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }
+    function nowTime() { return new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' }); }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.wheels && Object.keys(parsed.wheels).length > 0) {
+            state = parsed;
+            if (!['last_standing', 'first_shot'].includes(state.mode)) state.mode = 'last_standing';
+            return;
+          }
+        }
+      } catch (e) {}
+      state = {
+        activeWheelId: 'main',
+        muted: false,
+        mode: 'last_standing',
+        wheels: {
+          main: makeWheelObj('Círculo Principal', DEFAULT_BOOKS),
+          chile: makeWheelObj('Ruleta de Chile', ['La amortajada', 'Papelucho', 'Ensayo sobre la ceguera'])
+        }
+      };
+      saveState();
+    }
+
+    function getActiveBooks() { return getCurrentWheel().books.filter(b => b.status === 'active'); }
+    function getArchivedBooks() { return getCurrentWheel().books.filter(b => b.status === 'discarded'); }
+    function getTrashedBooks() { return getCurrentWheel().books.filter(b => b.status === 'trash'); }
+    function getBookById(id) { return getCurrentWheel().books.find(b => b.id === id); }
+    function escapeHtml(str) { return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg; toast.classList.remove('hidden');
+      clearTimeout(toast._timer); toast._timer = setTimeout(() => toast.classList.add('hidden'), 2500);
+    }
+
+    function spawnSparkles(count = 16) {
+      const symbols = ['🕯️', '📜', '✨', '📖'];
+      for (let i = 0; i < count; i++) {
+        const el = document.createElement('div');
+        el.className = 'sparkle-particle'; el.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+        el.style.left = (18 + Math.random() * 64) + 'vw'; el.style.top = (32 + Math.random() * 35) + 'vh';
+        el.style.animationDelay = (Math.random() * 0.35) + 's'; document.body.appendChild(el);
+        setTimeout(() => el.remove(), 1600);
+      }
+    }
+
+    function addLog(type, message) {
+      const w = getCurrentWheel();
+      w.history.unshift({ id: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), timestamp: nowTime(), type, message });
+      if (w.history.length > 80) w.history.pop();
+      saveState();
+    }
+
+    function copyText(text) {
+      if (!text) return;
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(() => showToast('Título copiado')).catch(() => fallbackCopy(text));
+      else fallbackCopy(text);
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast('Título copiado'); } catch (e) { showToast('No se pudo copiar'); }
+      ta.remove();
+    }
+
+    function openTextModal(title, initialValue, onSave) {
+      document.getElementById('text-modal-title').textContent = title;
+      const input = document.getElementById('text-modal-input');
+      input.value = initialValue || '';
+      textModalCallback = onSave;
+      const modal = document.getElementById('text-modal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+      setTimeout(() => input.focus(), 30);
+    }
+    function closeTextModal() {
+      const modal = document.getElementById('text-modal');
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+      textModalCallback = null;
+    }
+
+    function openConfirm(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title; document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm; const modal = document.getElementById('confirm-modal'); modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function closeConfirm() { const modal = document.getElementById('confirm-modal'); modal.classList.add('hidden'); modal.classList.remove('flex'); confirmCallback = null; }
+
+    function openResultModal({ badge, subtitle, title, note, buttons }) {
+      document.getElementById('result-modal-badge').textContent = badge; document.getElementById('result-modal-subtitle').textContent = subtitle;
+      document.getElementById('result-modal-title').textContent = title; document.getElementById('result-modal-note').textContent = note || '';
+      const actionsEl = document.getElementById('result-modal-actions'); actionsEl.innerHTML = '';
+      buttons.forEach(cfg => {
+        const b = document.createElement('button'); b.className = `society-btn ${cfg.cls} px-5 py-3 text-sm flex-1`; b.textContent = cfg.label;
+        b.addEventListener('click', () => { closeResultModal(); if (cfg.onClick) cfg.onClick(); }); actionsEl.appendChild(b);
+      });
+      const modal = document.getElementById('result-modal'); modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function closeResultModal() { const modal = document.getElementById('result-modal'); modal.classList.add('hidden'); modal.classList.remove('flex'); }
+
+    function crownWinner(book, reasonText, removeFromActive = false) {
+      const w = getCurrentWheel();
+      w.winnerId = book.id; if (removeFromActive) book.status = 'discarded';
+      sfxVictory(); spawnSparkles(18); addLog('choose', `Lectura elegida: "${book.title}" (${reasonText}).`);
+      saveState(); renderAll();
+      openResultModal({
+        badge: 'LECTURA ELEGIDA', subtitle: reasonText, title: book.title,
+        note: removeFromActive ? 'Retirada de esta ronda.' : 'Título seleccionado en el círculo.',
+        buttons: [
+          { label: 'Copiar Título', cls: 'btn-candle', onClick: () => copyText(book.title) },
+          { label: 'Nueva Ronda', cls: 'btn-plum', onClick: resetRoundSilent }
+        ]
+      });
+    }
+
+    const canvas = document.getElementById('roulette-canvas'), ctx = canvas.getContext('2d');
+    function resizeAndDrawWheel() {
+      const parent = canvas.parentElement, size = Math.min(parent.clientWidth || 360, 420), dpr = window.devicePixelRatio || 1;
+      canvas.width = size * dpr; canvas.height = size * dpr; canvas.style.width = size + 'px'; canvas.style.height = size + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawWheel(size);
+    }
+    function wrapText(text, maxChars = 15) {
+      const words = text.split(' '), lines = []; let current = '';
+      for (const word of words) { if ((current + ' ' + word).trim().length <= maxChars) current = (current + ' ' + word).trim(); else { if (current) lines.push(current); current = word; } }
+      if (current) lines.push(current); return lines.slice(0, 3);
+    }
+    function drawWheel(size) {
+      const cx = size / 2, cy = size / 2, radius = (size / 2) - 12, wheelBooks = getActiveBooks();
+      ctx.clearRect(0, 0, size, size);
+      ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, radius + 5, 0, Math.PI * 2); ctx.fillStyle = '#0d0914'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#b8964e'; ctx.stroke(); ctx.restore();
+      if (wheelBooks.length === 0) {
+        ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.fillStyle = '#1b142c'; ctx.fill();
+        ctx.fillStyle = '#b3a7c7'; ctx.font = 'bold 14px Cinzel, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('SIN TÍTULOS VIVOS', cx, cy); return;
+      }
+      const sliceAngle = (Math.PI * 2) / wheelBooks.length;
+      wheelBooks.forEach((book, i) => {
+        const startAngle = currentRotation + i * sliceAngle, endAngle = startAngle + sliceAngle, color = WHEEL_PALETTE[i % WHEEL_PALETTE.length];
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, radius, startAngle, endAngle); ctx.closePath(); ctx.fillStyle = color.bg; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#b8964e'; ctx.stroke();
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(startAngle + sliceAngle / 2); ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = color.text;
+        const fontSize = wheelBooks.length <= 3 ? 14 : wheelBooks.length <= 6 ? 12.5 : 10.5;
+        ctx.font = `700 ${fontSize}px Cinzel, serif`; ctx.shadowColor = 'rgba(0,0,0,0.75)'; ctx.shadowBlur = 3;
+        const lines = wrapText(book.title, wheelBooks.length <= 3 ? 16 : 14), lineHeight = fontSize + 3;
+        lines.forEach((line, idx) => ctx.fillText(line, radius - 16, (idx - (lines.length - 1) / 2) * lineHeight));
+        ctx.restore();
+      });
+    }
+
+    function spinWheel() {
+      const wheelBooks = getActiveBooks();
+      if (isSpinning || wheelBooks.length === 0) return;
+      if (wheelBooks.length === 1 && state.mode === 'last_standing') { crownWinner(wheelBooks[0], 'Último título en pie', false); return; }
+      ensureAudio(); isSpinning = true; document.getElementById('btn-spin').disabled = true; document.getElementById('btn-spin-center').disabled = true;
+      const sliceAngle = (Math.PI * 2) / wheelBooks.length, winningIndex = Math.floor(Math.random() * wheelBooks.length);
+      const extraSpins = (5 + Math.floor(Math.random() * 3)) * Math.PI * 2, randomOffset = (Math.random() - 0.5) * (sliceAngle * 0.65);
+      const targetAngle = -Math.PI / 2 - (winningIndex * sliceAngle + sliceAngle / 2) + randomOffset, startRotation = currentRotation;
+      let delta = targetAngle - (startRotation % (Math.PI * 2)); if (delta <= 0) delta += Math.PI * 2;
+      const totalDelta = extraSpins + delta, duration = 3600 + Math.random() * 650, startTime = performance.now();
+      let lastSlicePassed = -1; const pointerEl = document.getElementById('wheel-pointer');
+
+      function animate(now) {
+        const progress = Math.min((now - startTime) / duration, 1), eased = 1 - Math.pow(1 - progress, 3.2);
+        currentRotation = startRotation + totalDelta * eased;
+        drawWheel(Math.min(canvas.parentElement.clientWidth || 360, 420));
+        const normAngle = ((-Math.PI / 2 - currentRotation) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+        const currentSlice = Math.floor(normAngle / sliceAngle);
+        if (currentSlice !== lastSlicePassed) { lastSlicePassed = currentSlice; sfxTick(); pointerEl.classList.add('tick'); setTimeout(() => pointerEl.classList.remove('tick'), 70); }
+        if (progress < 1) requestAnimationFrame(animate);
+        else { isSpinning = false; document.getElementById('btn-spin').disabled = false; document.getElementById('btn-spin-center').disabled = false; handleSpinOutcome(wheelBooks[winningIndex]); }
+      }
+      requestAnimationFrame(animate);
+    }
+
+    function handleSpinOutcome(pickedBook) {
+      const w = getCurrentWheel();
+      if (state.mode === 'first_shot') { crownWinner(pickedBook, 'Elegido al primer tiro', true); return; }
+      pickedBook.status = 'discarded'; w.round += 1; sfxDiscard();
+      addLog('discard', `Descartado al archivo: "${pickedBook.title}".`); saveState(); renderAll();
+      const remaining = getActiveBooks();
+      if (remaining.length === 1) crownWinner(remaining[0], 'Último título en pie', false);
+      else openResultModal({ badge: 'TÍTULO DESCARTADO', subtitle: 'Enviado al Archivo:', title: pickedBook.title, note: `Quedan ${remaining.length} libros vivos.`, buttons: [{ label: 'Siguiente Giro', cls: 'btn-candle' }] });
+    }
+
+    function renderWheelSelector() {
+      const sel = document.getElementById('wheel-selector');
+      sel.innerHTML = Object.entries(state.wheels).map(([id, w]) =>
+        `<option value="${id}" ${id === state.activeWheelId ? 'selected' : ''}>${escapeHtml(w.name)}</option>`
+      ).join('');
+      document.getElementById('btn-delete-wheel').disabled = Object.keys(state.wheels).length <= 1;
+    }
+
+    function renderAll() {
+      renderWheelSelector();
+      const w = getCurrentWheel();
+      const active = getActiveBooks(), archived = getArchivedBooks(), trashed = getTrashedBooks(), totalNonTrash = w.books.filter(b => b.status !== 'trash').length;
+      document.getElementById('header-active-text').textContent = `${active.length} / ${totalNonTrash}`;
+      document.getElementById('badge-active').textContent = active.length; document.getElementById('badge-dead').textContent = archived.length; document.getElementById('badge-trash').textContent = trashed.length;
+
+      const roundBox = document.getElementById('header-round-box'), progressWrap = document.getElementById('progress-wrap');
+      if (state.mode === 'first_shot') { roundBox.classList.add('hidden'); progressWrap.classList.add('hidden'); }
+      else {
+        roundBox.classList.remove('hidden'); progressWrap.classList.remove('hidden');
+        document.getElementById('header-round-val').textContent = w.round; document.getElementById('progress-label').textContent = `${active.length} / ${totalNonTrash}`;
+        document.getElementById('progress-fill').style.width = `${totalNonTrash > 0 ? Math.round((active.length / totalNonTrash) * 100) : 0}%`;
+      }
+
+      document.querySelectorAll('.mode-pill').forEach(btn => btn.classList.toggle('active', btn.dataset.mode === state.mode));
+      const modeData = MODE_INFO[state.mode];
+      document.getElementById('mode-description').textContent = modeData.desc; document.getElementById('arena-mode-badge').textContent = modeData.name;
+
+      const spinText = document.getElementById('btn-spin-text'), spinIcon = document.getElementById('btn-spin-icon'), arenaStatus = document.getElementById('arena-status-text');
+      if (state.mode === 'first_shot') {
+        spinIcon.textContent = '✨'; spinText.textContent = 'ELEGIR AL PRIMER TIRO';
+        arenaStatus.textContent = active.length > 0 ? `Quedan ${active.length} libros vivos` : 'Ya se sortearon todos';
+      } else {
+        spinIcon.textContent = '💀'; spinText.textContent = 'GIRAR Y DESCARTAR';
+        arenaStatus.textContent = active.length > 1 ? `Quedan ${active.length} libros vivos` : 'Ya hay una lectura elegida';
+      }
+
+      const emptyNotice = document.getElementById('empty-wheel-notice');
+      if (active.length === 0) { emptyNotice.classList.remove('hidden'); document.getElementById('btn-spin').disabled = true; document.getElementById('btn-spin-center').disabled = true; }
+      else { emptyNotice.classList.add('hidden'); if (!isSpinning) { document.getElementById('btn-spin').disabled = false; document.getElementById('btn-spin-center').disabled = false; } }
+
+      const winnerBanner = document.getElementById('winner-banner'), winner = getBookById(w.winnerId);
+      if (winner) { document.getElementById('winner-banner-title').textContent = winner.title; winnerBanner.classList.remove('hidden'); }
+      else winnerBanner.classList.add('hidden');
+
+      document.getElementById('mute-icon').textContent = state.muted ? '🔇' : '🔊'; document.getElementById('mute-label').textContent = state.muted ? 'AUDIO OFF' : 'AUDIO ON';
+      renderInventory(); renderArchive(); renderHistory(); renderTrash(); resizeAndDrawWheel();
+    }
+
+    function renderInventory() {
+      const w = getCurrentWheel(), container = document.getElementById('inventory-list'), items = w.books.filter(b => b.status !== 'trash');
+      if (items.length === 0) { container.innerHTML = `<p class="text-sm text-purple-300/70 col-span-full text-center py-6">No hay libros en el catálogo.</p>`; return; }
+      container.innerHTML = items.map(book => {
+        const isActive = book.status === 'active', isWinner = book.id === w.winnerId;
+        return `<div class="society-card p-3 flex items-center justify-between gap-2 ${isWinner ? 'border-[#e2cfa0]' : ''}">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <span class="text-xs px-1.5 py-0.5 rounded font-note ${isActive ? 'bg-emerald-950/80 text-emerald-200 border border-emerald-500/35' : 'bg-rose-950/80 text-rose-200 border border-rose-500/35'}">${isActive ? 'VIVO' : 'ARCHIVADO'}</span>
+              ${isWinner ? '<span class="text-xs text-[#f0e1bc] font-bold">ELEGIDO</span>' : ''}
+            </div>
+            <p class="font-society font-bold text-sm sm:text-base text-amber-100 truncate mt-1" title="${escapeHtml(book.title)}">${escapeHtml(book.title)}</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="toggleBookStatus('${book.id}')" title="${isActive ? 'Enviar al archivo' : 'Activar'}" class="p-2 rounded bg-black/45 hover:bg-purple-900 border border-purple-700/70 text-xs">${isActive ? '🗂️' : '✨'}</button>
+            <button onclick="openEditBook('${book.id}')" title="Editar título" class="p-2 rounded bg-black/45 hover:bg-amber-900/50 border border-amber-700/60 text-xs">✏️</button>
+            <button onclick="moveToTrash('${book.id}')" title="Mover a papelera" class="p-2 rounded bg-black/45 hover:bg-rose-900/60 border border-rose-700/60 text-xs">🗑️</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+    function renderArchive() {
+      const container = document.getElementById('archive-list'), archived = getArchivedBooks();
+      if (archived.length === 0) { container.innerHTML = `<div class="col-span-full text-center py-8 society-card border-dashed border-purple-700/60"><p class="text-2xl mb-1">🗂️</p><p class="font-society text-purple-200 text-sm">El archivo está vacío.</p></div>`; return; }
+      container.innerHTML = archived.map(book => `<div class="society-card p-3 flex items-center justify-between gap-2 border-rose-900/70 bg-black/35"><div class="min-w-0"><p class="font-note text-xs text-rose-300">ARCHIVADO</p><p class="font-society text-sm sm:text-base text-purple-200/80 line-through truncate">${escapeHtml(book.title)}</p></div><button onclick="toggleBookStatus('${book.id}')" class="society-btn btn-plum px-3 py-1.5 text-xs shrink-0">✨ Recuperar</button></div>`).join('');
+    }
+    function renderTrash() {
+      const container = document.getElementById('trash-list'), trashed = getTrashedBooks();
+      if (trashed.length === 0) { container.innerHTML = `<div class="col-span-full text-center py-8 society-card border-dashed border-purple-700/60"><p class="text-2xl mb-1">🗑️</p><p class="font-society text-purple-200 text-sm">La papelera está vacía.</p></div>`; return; }
+      container.innerHTML = trashed.map(book => `<div class="society-card p-3 flex items-center justify-between gap-2 border-purple-800/70 bg-black/35"><div class="min-w-0"><p class="font-note text-xs text-purple-300">EN PAPELERA</p><p class="font-society text-sm sm:text-base text-purple-200/80 truncate">${escapeHtml(book.title)}</p></div><button onclick="restoreFromTrash('${book.id}')" class="society-btn btn-candle px-3 py-1.5 text-xs shrink-0">Restaurar</button></div>`).join('');
+    }
+    function renderHistory() {
+      const w = getCurrentWheel(), container = document.getElementById('history-list');
+      if (w.history.length === 0) { container.innerHTML = `<p class="text-sm text-purple-300/70 text-center py-6">Sin registros todavía.</p>`; return; }
+      const iconMap = { discard: '🗂️', choose: '📜', resurrect: '✨', info: '🕯️' };
+      container.innerHTML = w.history.map(item => `<div class="p-3 rounded-md border border-purple-800/60 bg-black/30 flex items-start gap-3"><span class="text-base leading-none mt-0.5">${iconMap[item.type] || '🕯️'}</span><div class="flex-1 min-w-0"><p class="text-sm text-amber-50">${escapeHtml(item.message)}</p><p class="font-note text-xs text-purple-300/70 mt-0.5">[${item.timestamp}]</p></div></div>`).join('');
+    }
+
+    window.switchTab = function(tabName) {
+      document.querySelectorAll('.society-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tabName));
+      document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.toggle('hidden', panel.id !== 'tab-' + tabName));
+      if (tabName === 'ruleta') setTimeout(resizeAndDrawWheel, 40);
+    };
+    window.toggleBookStatus = function(id) {
+      const w = getCurrentWheel(), book = getBookById(id); if (!book) return;
+      if (book.status === 'active') { book.status = 'discarded'; if (w.winnerId === id) w.winnerId = null; sfxDiscard(); addLog('discard', `"${book.title}" enviado al Archivo.`); }
+      else { book.status = 'active'; sfxRecover(); addLog('resurrect', `"${book.title}" volvió al círculo.`); }
+      saveState(); renderAll();
+    };
+    window.moveToTrash = function(id) { const w = getCurrentWheel(), book = getBookById(id); if (!book) return; book.status = 'trash'; if (w.winnerId === id) w.winnerId = null; addLog('info', `"${book.title}" movido a la papelera.`); saveState(); renderAll(); showToast('Movido a la papelera'); };
+    window.restoreFromTrash = function(id) { const book = getBookById(id); if (!book) return; book.status = 'active'; sfxRecover(); addLog('resurrect', `"${book.title}" restaurado desde la papelera.`); saveState(); renderAll(); showToast('Restaurado'); };
+    window.openEditBook = function(id) { const book = getBookById(id); if (!book) return; openTextModal('✏️ Editar Título', book.title, (val) => { addLog('info', `Renombrado: "${book.title}" → "${val}".`); book.title = val; saveState(); renderAll(); }); };
+
+    function resetRoundSilent() {
+      const w = getCurrentWheel();
+      w.books.forEach(b => { if (b.status !== 'trash') b.status = 'active'; });
+      w.winnerId = null; w.round = 1;
+      addLog('info', 'Nueva ronda iniciada.'); sfxRecover(); saveState(); renderAll(); showToast('Nueva ronda lista');
+    }
+
+    // Eventos multi-ruleta
+    document.getElementById('wheel-selector').addEventListener('change', (e) => {
+      if (isSpinning) return;
+      state.activeWheelId = e.target.value;
+      saveState(); renderAll();
+      showToast(`Ruleta: ${getCurrentWheel().name}`);
+    });
+    document.getElementById('btn-new-wheel').addEventListener('click', () => {
+      openTextModal('🎡 Nueva Ruleta', '', (name) => {
+        const id = 'wheel_' + Date.now();
+        state.wheels[id] = makeWheelObj(name, []);
+        state.activeWheelId = id;
+        saveState(); renderAll();
+        showToast(`Creada "${name}"`);
+      });
+    });
+    document.getElementById('btn-rename-wheel').addEventListener('click', () => {
+      const w = getCurrentWheel();
+      openTextModal('✏️ Renombrar Ruleta', w.name, (name) => {
+        w.name = name;
+        addLog('info', `Ruleta renombrada a "${name}".`);
+        saveState(); renderAll();
+        showToast('Nombre actualizado');
+      });
+    });
+    document.getElementById('btn-duplicate-wheel').addEventListener('click', () => {
+      const w = getCurrentWheel(), id = 'wheel_' + Date.now();
+      const copy = JSON.parse(JSON.stringify(w));
+      copy.name = `${w.name} (copia)`;
+      state.wheels[id] = copy;
+      state.activeWheelId = id;
+      saveState(); renderAll();
+      showToast('Ruleta duplicada');
+    });
+    document.getElementById('btn-delete-wheel').addEventListener('click', () => {
+      const ids = Object.keys(state.wheels);
+      if (ids.length <= 1) return;
+      const w = getCurrentWheel();
+      openConfirm('Borrar ruleta', `¿Eliminar "${w.name}" y todo su historial?`, () => {
+        delete state.wheels[state.activeWheelId];
+        state.activeWheelId = Object.keys(state.wheels)[0];
+        saveState(); renderAll();
+        showToast('Ruleta eliminada');
+      });
+    });
+
+    // Eventos generales
+    document.querySelectorAll('.society-tab').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+    document.querySelectorAll('.mode-pill').forEach(btn => btn.addEventListener('click', () => { if (isSpinning) return; state.mode = btn.dataset.mode; saveState(); renderAll(); }));
+    document.getElementById('btn-spin').addEventListener('click', spinWheel);
+    document.getElementById('btn-spin-center').addEventListener('click', spinWheel);
+    document.getElementById('btn-mute').addEventListener('click', () => { state.muted = !state.muted; saveState(); renderAll(); });
+    document.getElementById('btn-banner-reset').addEventListener('click', resetRoundSilent);
+    document.getElementById('btn-close-result').addEventListener('click', closeResultModal);
+    document.getElementById('btn-copy-winner').addEventListener('click', () => { const w = getCurrentWheel(), book = getBookById(w.winnerId); if (book) copyText(book.title); });
+
+    document.getElementById('form-add-book').addEventListener('submit', (e) => {
+      e.preventDefault(); const w = getCurrentWheel(), input = document.getElementById('input-new-book'), title = input.value.trim(); if (!title) return;
+      w.books.push({ id: 'book_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), title, status: 'active' });
+      input.value = ''; sfxRecover(); addLog('info', `Título agregado: "${title}".`); saveState(); renderAll(); showToast('Título agregado');
+    });
+    document.getElementById('btn-restore-defaults').addEventListener('click', () => {
+      openConfirm('Restaurar libros', '¿Reemplazar esta ruleta por los 6 libros por defecto?', () => {
+        const w = getCurrentWheel();
+        w.books = makeBooks(DEFAULT_BOOKS); w.winnerId = null; w.round = 1;
+        addLog('info', 'Catálogo restaurado.'); sfxRecover(); saveState(); renderAll();
+      });
+    });
+    document.getElementById('btn-text-cancel').addEventListener('click', closeTextModal);
+    document.getElementById('btn-text-save').addEventListener('click', () => {
+      const val = document.getElementById('text-modal-input').value.trim();
+      if (val && textModalCallback) textModalCallback(val);
+      closeTextModal();
+    });
+    document.getElementById('btn-confirm-cancel').addEventListener('click', closeConfirm);
+    document.getElementById('btn-confirm-ok').addEventListener('click', () => { if (confirmCallback) confirmCallback(); closeConfirm(); });
+    document.getElementById('btn-resurrect-all').addEventListener('click', () => {
+      const archived = getArchivedBooks(); if (archived.length === 0) return;
+      getCurrentWheel().books.forEach(b => { if (b.status === 'discarded') b.status = 'active'; }); sfxRecover(); addLog('resurrect', `Se recuperaron ${archived.length} títulos del Archivo.`); saveState(); renderAll();
+    });
+    document.getElementById('btn-empty-trash').addEventListener('click', () => {
+      const trashed = getTrashedBooks(); if (trashed.length === 0) return;
+      openConfirm('Vaciar papelera', `¿Borrar ${trashed.length} título(s) de forma permanente?`, () => {
+        const w = getCurrentWheel();
+        w.books = w.books.filter(b => b.status !== 'trash'); addLog('info', 'Papelera vaciada.'); saveState(); renderAll(); showToast('Papelera vaciada');
+      });
+    });
+    document.getElementById('btn-reset-round').addEventListener('click', () => { openConfirm('Reiniciar ronda', '¿Activar todos los títulos (fuera de papelera) y empezar de cero?', resetRoundSilent); });
+
+    // PWA install prompt & service worker
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      document.getElementById('btn-install').classList.remove('hidden');
+    });
+    document.getElementById('btn-install').addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      document.getElementById('btn-install').classList.add('hidden');
+    });
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    window.addEventListener('resize', resizeAndDrawWheel);
+    window.addEventListener('load', () => { loadState(); renderAll(); });
+  </script>
+</body>
+</html>
